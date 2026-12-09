@@ -222,8 +222,27 @@ function results(el, f, run){
   });
 }
 
+/* une seule question, ouverte depuis le moteur de recherche : rien n'est modifié dans l'avancement */
+function peek(el, f, n){
+  const item = POOL[f.quiz.key+"#"+n];
+  if(!item) return home(el,f);
+  const q = item.q; let rep = null, shown = false;
+  const draw = ()=>{
+    let h = `<div class="qz-run"><div class="frow"><button class="btn" data-act="back">← Retour</button><a class="btn" href="#/${f.id}">Tout le sujet</a></div>
+      <article class="qbox"><p class="src">${esc(item.label)}</p>${bodyHTML(q)}`;
+    if(q.o.length) h += `<div class="opts">`+q.o.map(([l,t])=>{ const c = shown ? (l===q.a?"good":(l===rep?"bad":"")) : ""; return `<button class="opt ${c}" data-l="${l}" ${shown?"disabled":""}><b>${l})</b><span>${esc(t)}</span></button>`; }).join("")+`</div>`;
+    if(shown){ if(q.o.length && rep) h += `<p class="verdict ${rep===q.a?"ok":"ko"}">${rep===q.a?"✔ Bonne réponse":"✘ Mauvaise réponse : la bonne réponse est "+q.a+")"}</p>`; h += explHTML(q); }
+    else h += `<div class="frow"><button class="btn pri" data-act="show">Voir la réponse</button></div>`;
+    el.innerHTML = h+`</article></div>`;
+    el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{ rep=b.dataset.l; shown=true; draw(); });
+    el.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ if(b.dataset.act==="show"){ shown=true; draw(); } else history.back(); });
+  };
+  draw();
+}
+
 window.QUIZ = {
   mount(el, f, F){ buildPool(F); home(el,f); },
+  peek(el, f, F, n){ buildPool(F); stopTimer(); peek(el,f,n); },
   stop: stopTimer
 };
 })();

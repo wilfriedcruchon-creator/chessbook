@@ -61,7 +61,8 @@ function nav(cur){
   let h = `<h1>ChessBook</h1>
   <input id="q" type="search" placeholder="Rechercher (Entrée : dans le texte)" aria-label="Rechercher">
   <a href="#/" class="${cur===""?"on":""}"><span class="n">⌂</span>Accueil</a>
-  <a href="#/trouver" class="${cur==="trouver"?"on":""}"><span class="n">♞</span>Trouver le chapitre de ma partie</a>`;
+  <a href="#/trouver" class="${cur==="trouver"?"on":""}"><span class="n">♞</span>Trouver le chapitre de ma partie</a>
+  <a href="#/arbitrage" class="${cur==="arbitrage"?"on":""}"><span class="n">⚖</span>Recherche arbitrage</a>`;
   for(const c in cats){
     h += `<div class="cat">${esc(c)}</div>`;
     const groups = cats[c];
@@ -117,7 +118,8 @@ function fichePage(f, i){
 function homePage(){
   const cats = byCat();
   let h = `<div class="home"><h2>ChessBook</h2>
-    <a class="cta" href="#/trouver"><b>♞ Trouver le chapitre de ma partie</b><span>Collez ou importez un fichier PGN : le site vous ouvre le chapitre le plus utile.</span></a>`;
+    <a class="cta" href="#/trouver"><b>♞ Trouver le chapitre de ma partie</b><span>Collez ou importez un fichier PGN : le site vous ouvre le chapitre le plus utile.</span></a>
+    <a class="cta" href="#/arbitrage"><b>⚖ Recherche arbitrage</b><span>Livre de l’arbitre, règlements fédéraux, fiches de préparation et questions d’annales : un mot ou un numéro d’article suffit.</span></a>`;
   for(const c in cats){
     h += `<h2 class="hc">${esc(c)}</h2>`;
     const groups = cats[c];
@@ -246,22 +248,33 @@ function loadQuiz(){
     const s=document.createElement("script"); s.src="quiz.js?v="+Date.now(); s.onload=ok; s.onerror=()=>ko(new Error("quiz.js")); document.head.appendChild(s); });
 }
 
+/* moteur de recherche de la partie arbitrage (arb.js) */
+function loadArb(){
+  return window.ARB ? Promise.resolve() : new Promise((ok,ko)=>{
+    const s=document.createElement("script"); s.src="arb.js?v="+Date.now(); s.onload=ok; s.onerror=()=>ko(new Error("arb.js")); document.head.appendChild(s); });
+}
+const ARB_CATS = ["Arbitrage","Annales d’examen"];
+
 function route(){
   if(window.QUIZ) window.QUIZ.stop();
   const parts = (location.hash||"#/").replace(/^#\/?/,"").split("/");
   const id = parts[0]||"";
   const i = F.findIndex(f=>f.id===id);
-  $("#nav").innerHTML = nav(i>=0||id==="trouver"?id:"");
+  $("#nav").innerHTML = nav(i>=0||id==="trouver"||id==="arbitrage"?id:"");
   const main = $("#main");
   if(id==="texte"){ const term=decodeURIComponent(parts[1]||""), cat=decodeURIComponent(parts[2]||""); main.innerHTML=textSearchPage(term,cat); document.title="Recherche — ChessBook"; window.scrollTo(0,0);
     const fm=$("#tform"); fm.onsubmit=ev=>{ ev.preventDefault(); location.hash="#/texte/"+encodeURIComponent($("#tq").value.trim())+"/"+encodeURIComponent($("#tcat").value); }; if(!term) $("#tq").focus(); }
+  else if(id==="arbitrage"){ document.title="Recherche arbitrage — ChessBook"; window.scrollTo(0,0);
+    loadArb().then(()=>{ if(location.hash.startsWith("#/arbitrage")) window.ARB.mount(main,F,decodeURIComponent(parts[1]||""),parts[2]||""); }).catch(()=>{ main.innerHTML="<p>Le module de recherche n’a pas pu être chargé.</p>"; }); }
   else if(id==="trouver"){ main.innerHTML = finderPage(); document.title="Trouver le chapitre — ChessBook"; window.scrollTo(0,0); finderInit(); }
   else if(i<0){ main.innerHTML = homePage(); document.title="ChessBook"; window.scrollTo(0,0); }
   else if(F[i].quiz){ document.title = F[i].titre+" — ChessBook"; main.innerHTML = '<p class="muted">Chargement du quiz…</p>'; window.scrollTo(0,0);
-    loadQuiz().then(()=>{ if(location.hash.replace(/^#\/?/,"").split("/")[0]===id) window.QUIZ.mount(main,F[i],F); }).catch(()=>{ main.innerHTML="<p>Le module de quiz n’a pas pu être chargé.</p>"; }); }
-  else { main.innerHTML = foundBanner(id) + fichePage(F[i],i); document.title = F[i].titre+" — ChessBook";
+    loadQuiz().then(()=>{ if(location.hash.replace(/^#\/?/,"").split("/")[0]!==id) return; const m=/^q(\d+)$/.exec(parts[1]||""); if(m) window.QUIZ.peek(main,F[i],F,+m[1]); else window.QUIZ.mount(main,F[i],F); }).catch(()=>{ main.innerHTML="<p>Le module de quiz n’a pas pu être chargé.</p>"; }); }
+  else { main.innerHTML = foundBanner(id) + fichePage(F[i],i);
+    if(ARB_CATS.includes(F[i].categorie)) main.insertAdjacentHTML("afterbegin", `<form class="asearch-mini" id="amini"><input type="search" placeholder="Rechercher dans l’arbitrage…" aria-label="Rechercher dans la partie arbitrage"><button class="btn" type="submit">Chercher</button></form>`);
+    const am=$("#amini"); if(am) am.onsubmit=ev=>{ ev.preventDefault(); location.hash="#/arbitrage/"+encodeURIComponent(am.querySelector("input").value.trim())+"/"; }; document.title = F[i].titre+" — ChessBook";
     const bx=$(".fbanner .x"); if(bx) bx.onclick=()=>{ try{sessionStorage.removeItem(BK)}catch(e){} $(".fbanner").remove(); };
-    if(parts[1]){ const el=document.getElementById(parts[1]); if(el) el.scrollIntoView(); } else window.scrollTo(0,0); }
+    if(parts[1]){ const el=document.getElementById(parts[1]); if(el) el.scrollIntoView(); const m=/^b(\d+)$/.exec(parts[2]||""); if(el&&m) loadArb().then(()=>window.ARB.highlight(el,+m[1])); } else window.scrollTo(0,0); }
   initChecks();
   $("#nav").classList.remove("open");
   const q=$("#q");
