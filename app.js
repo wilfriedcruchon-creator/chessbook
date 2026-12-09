@@ -240,7 +240,14 @@ function initChecks(){
   upd();
 }
 
+/* quiz des annales : le module quiz.js n'est chargé qu'à la demande */
+function loadQuiz(){
+  return window.QUIZ ? Promise.resolve() : new Promise((ok,ko)=>{
+    const s=document.createElement("script"); s.src="quiz.js?v="+Date.now(); s.onload=ok; s.onerror=()=>ko(new Error("quiz.js")); document.head.appendChild(s); });
+}
+
 function route(){
+  if(window.QUIZ) window.QUIZ.stop();
   const parts = (location.hash||"#/").replace(/^#\/?/,"").split("/");
   const id = parts[0]||"";
   const i = F.findIndex(f=>f.id===id);
@@ -250,6 +257,8 @@ function route(){
     const fm=$("#tform"); fm.onsubmit=ev=>{ ev.preventDefault(); location.hash="#/texte/"+encodeURIComponent($("#tq").value.trim())+"/"+encodeURIComponent($("#tcat").value); }; if(!term) $("#tq").focus(); }
   else if(id==="trouver"){ main.innerHTML = finderPage(); document.title="Trouver le chapitre — ChessBook"; window.scrollTo(0,0); finderInit(); }
   else if(i<0){ main.innerHTML = homePage(); document.title="ChessBook"; window.scrollTo(0,0); }
+  else if(F[i].quiz){ document.title = F[i].titre+" — ChessBook"; main.innerHTML = '<p class="muted">Chargement du quiz…</p>'; window.scrollTo(0,0);
+    loadQuiz().then(()=>{ if(location.hash.replace(/^#\/?/,"").split("/")[0]===id) window.QUIZ.mount(main,F[i],F); }).catch(()=>{ main.innerHTML="<p>Le module de quiz n’a pas pu être chargé.</p>"; }); }
   else { main.innerHTML = foundBanner(id) + fichePage(F[i],i); document.title = F[i].titre+" — ChessBook";
     const bx=$(".fbanner .x"); if(bx) bx.onclick=()=>{ try{sessionStorage.removeItem(BK)}catch(e){} $(".fbanner").remove(); };
     if(parts[1]){ const el=document.getElementById(parts[1]); if(el) el.scrollIntoView(); } else window.scrollTo(0,0); }
@@ -279,7 +288,7 @@ function route(){
 try{ const t=localStorage.getItem("theme"); if(t) document.documentElement.dataset.theme=t; }catch(e){}
 $(".burger").onclick=()=>$("#nav").classList.toggle("open");
 addEventListener("hashchange",route);
-document.addEventListener("keydown",e=>{ if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))return; const i=F.findIndex(f=>location.hash==="#/"+f.id);
+document.addEventListener("keydown",e=>{ if(["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName))return; const i=F.findIndex(f=>location.hash==="#/"+f.id); if(i>=0&&F[i].quiz)return;
   if(e.key==="ArrowRight"&&i>=0&&F[i+1]) location.hash="#/"+F[i+1].id; if(e.key==="ArrowLeft"&&i>0) location.hash="#/"+F[i-1].id; });
 route();
 })();
