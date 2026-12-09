@@ -21,7 +21,7 @@ function scopeOf(f){
   if(f.categorie==="Annales d’examen") return "annales";
   if(f.categorie!=="Arbitrage") return null;
   if(f.groupe.startsWith("Règlements")) return "regl";
-  if(f.groupe.startsWith("Préparation")) return "prepa";
+  if(f.groupe.startsWith("Préparation") || f.groupe.startsWith("Documents")) return "prepa";
   return "livre";
 }
 
