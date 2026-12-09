@@ -255,6 +255,27 @@ function loadArb(){
 }
 const ARB_CATS = ["Arbitrage","Annales d’examen"];
 
+/* documents chiffrés : le PDF est téléchargé puis déchiffré dans le navigateur */
+function initDocs(f){
+  const bytes = s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  document.querySelectorAll("#main [data-doc]").forEach(b=>b.onclick=async()=>{
+    const d=f.docs.items[+b.dataset.doc], msg=b.parentNode.querySelector(".dlmsg"), open=b.dataset.mode==="open";
+    const tab = open ? window.open("","_blank") : null;   // ouvert tout de suite, sinon le navigateur le bloque
+    msg.textContent="Déchiffrement…"; b.disabled=true;
+    try{
+      const rep=await fetch("docs/"+d.f); if(!rep.ok) throw new Error("fichier introuvable");
+      const key=await crypto.subtle.importKey("raw",bytes(f.docs.k),"AES-GCM",false,["decrypt"]);
+      const clair=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(d.iv)},key,await rep.arrayBuffer());
+      const url=URL.createObjectURL(new Blob([clair],{type:"application/pdf"}));
+      if(tab && !tab.closed) tab.location.href=url;
+      else { const l=document.createElement("a"); l.href=url; l.download=d.name; document.body.appendChild(l); l.click(); l.remove(); }
+      msg.textContent="";
+      setTimeout(()=>URL.revokeObjectURL(url),600000);
+    }catch(e){ if(tab) tab.close(); msg.textContent="Impossible d’ouvrir le document (connexion ou fichier)."; }
+    b.disabled=false;
+  });
+}
+
 function route(){
   if(window.QUIZ) window.QUIZ.stop();
   const parts = (location.hash||"#/").replace(/^#\/?/,"").split("/");
@@ -272,6 +293,7 @@ function route(){
     loadQuiz().then(()=>{ if(location.hash.replace(/^#\/?/,"").split("/")[0]!==id) return; const m=/^q(\d+)$/.exec(parts[1]||""); if(m) window.QUIZ.peek(main,F[i],F,+m[1]); else window.QUIZ.mount(main,F[i],F); }).catch(()=>{ main.innerHTML="<p>Le module de quiz n’a pas pu être chargé.</p>"; }); }
   else { main.innerHTML = foundBanner(id) + fichePage(F[i],i);
     if(ARB_CATS.includes(F[i].categorie)) main.insertAdjacentHTML("afterbegin", `<form class="asearch-mini" id="amini"><input type="search" placeholder="Rechercher dans l’arbitrage…" aria-label="Rechercher dans la partie arbitrage"><button class="btn" type="submit">Chercher</button></form>`);
+    if(F[i].docs) initDocs(F[i]);
     const am=$("#amini"); if(am) am.onsubmit=ev=>{ ev.preventDefault(); location.hash="#/arbitrage/"+encodeURIComponent(am.querySelector("input").value.trim())+"/"; }; document.title = F[i].titre+" — ChessBook";
     const bx=$(".fbanner .x"); if(bx) bx.onclick=()=>{ try{sessionStorage.removeItem(BK)}catch(e){} $(".fbanner").remove(); };
     if(parts[1]){ const el=document.getElementById(parts[1]); if(el) el.scrollIntoView(); const m=/^b(\d+)$/.exec(parts[2]||""); if(el&&m) loadArb().then(()=>window.ARB.highlight(el,+m[1])); } else window.scrollTo(0,0); }

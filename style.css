@@ -215,3 +215,6 @@ body{background:var(--bg) url(bg.svg) no-repeat center/cover fixed}
 .asearch-mini input{flex:1;min-width:0;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
 .found{background:#ffe58a66;outline:3px solid #e0a800;outline-offset:3px;border-radius:4px}
 @media print{.asearch-mini{display:none}}
+
+.dlrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 4px}
+.dlrow .btn{font-size:.9em}.dlmsg{color:var(--muted);font-size:.9em}
